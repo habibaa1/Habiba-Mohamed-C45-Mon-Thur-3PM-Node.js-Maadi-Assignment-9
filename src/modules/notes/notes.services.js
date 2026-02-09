@@ -19,80 +19,75 @@ export async function createNote(data) {
 }
 
 export async function updateNote(data) {
-    const { inputs, ID ,NoteID } = data;
-    const NoteId = new mongoose.Types.ObjectId(NoteID)
-    
+    const { inputs, ID, NoteID } = data;
 
-    // validation
-    const updated = await NoteModel.findOneAndUpdate({ _id: NoteID, userId: ID },{ $set: inputs },{ new: true });
+    const updated = await NoteModel.findOneAndUpdate(
+        { _id: NoteID, userId: ID },
+        { $set: inputs },
+        { new: true }
+    );
 
     if (updated) return updated;
 
     const exists = await NoteModel.findById(NoteID);
-    if (!exists) {
-        throwError("Note not found", 404)
-    }
+    if (!exists) throwError("Note not found", 404);
 
     throwError("You are Not the owner", 403);
-
-    
 }
 
 export async function replaceNote(data) {
-    const {inputs , ID , NoteID } = data;
-    inputs.userId = ID
-    const NoteId = new mongoose.Types.ObjectId(NoteID)
-    
-    // validation (Backend validation layer1 befor DB)
+    const { inputs, ID, NoteID } = data;
+    inputs.userId = ID;
 
-    const note = await NoteModel.findById(NoteId)
+    const note = await NoteModel.findById(NoteID);
+    if (!note) throwError("Note not found", 404);
 
-    if (!note) {
-        throwError("Note not found", 404)
-    };
+    const replaced = await NoteModel.findOneAndReplace(
+        { _id: NoteID, userId: ID },
+        inputs,
+        { new: true }
+    );
 
-    const replaceNote = await NoteModel.findOneAndReplace({_id: NoteId , userId: ID}, inputs, {new : true})
-    
-    if (!replaceNote ) {
-        throwError("You are Not the owner", 403);
-    }
+    if (!replaced) throwError("You are Not the owner", 403);
 
-
-return replaceNote
+    return replaced;
 }
 
 export async function updateAllNotes(data) {
-    const { inputs, ID  } = data;   
-    
-    // validation
+    const { inputs, ID } = data;
 
-   const update = await NoteModel.updateMany( {userId: ID} , {$set: inputs} , {new: true})
+    if (!inputs.title) {
+        throwError("Title is required", 400);
+    }
 
-     if (update.matchedCount  === 0) {
+    const update = await NoteModel.updateMany(
+        { userId: ID },
+        { $set: { title: inputs.title } }
+    );
+
+    if (update.matchedCount === 0) {
         throwError("YOU don't have any Notes to update", 404);
     }
-    return update
-    
+
+    return update;
 }
 
 export async function deleteNote(data) {
-    const { ID , NoteID } = data;
-    const NoteId = new Types.ObjectId(NoteID)
-    
-    // validation
+    const { ID, NoteID } = data;
 
-    const note = await NoteModel.findById(NoteId)
-    if (!note) {
-        throwError("Note not found", 404);
-    }
-        const update = await NoteModel.findOneAndDelete({_id:NoteId ,userId:ID } , {new: true})
+    const note = await NoteModel.findById(NoteID);
+    if (!note) throwError("Note not found", 404);
 
-    if (update ) {
-        return update
-    }
+    const deleted = await NoteModel.findOneAndDelete({
+        _id: NoteID,
+        userId: ID
+    });
+
+    if (deleted) return deleted;
+
     throwError("You are Not the owner", 403);
-    
 }
+
 
 export async function paginate(data) {
     const { ID , limit , page } = data;
@@ -105,21 +100,16 @@ export async function paginate(data) {
 }
 
 export async function getNote(data) {
-    const { ID , NoteID } = data;
-    const NoteId = new Types.ObjectId(NoteID)
-    
-    // validation
+    const { ID, NoteID } = data;
 
-    const note = await NoteModel.findById(NoteId)
-    if (!note) {
-        throwError("Note not found", 404)
-    }
-    const user = await NoteModel.findOne({userId:ID , _id: NoteId})
-    if (user) {
-        return note
-    }
-    throwError("You are Not the owner", 403);
-    
+    const note = await NoteModel.findOne({
+        _id: NoteID,
+        userId: ID
+    });
+
+    if (!note) throwError("Note not found or not owner", 404);
+
+    return note;
 }
 
 export async function getNoteByContent(data) {
@@ -129,7 +119,7 @@ export async function getNoteByContent(data) {
 
     const note = await NoteModel.findOne({content: NoteContent})
     if (!note) {
-      throwError("Note not found", 404);
+    throwError("Note not found", 404);
     }
 
     const user = await NoteModel.findOne({userId:ID , content: NoteContent})
@@ -164,58 +154,49 @@ export async function getAllNotesAndUserEmail(data) {
 
 
 export async function getAllNotesAndUserData(data) {
-    const { ID ,noteTitle } = data;
-    
-    // validation
+    const { ID, noteTitle } = data;
 
-    const note = await NoteModel.find({title: noteTitle})
-    if (!note || note.length === 0) {
-        throwError("you don't have any Notes with this title", 409);
-    }
-
-const allNote = await NoteModel.aggregate([
-    { 
-    $match: { 
-        title: noteTitle, 
-        userId: new mongoose.Types.ObjectId(ID)
-    } 
-    },
-    {
-    $lookup: {
-        from: 'users',
-        localField: 'userId',
-        foreignField: '_id',
-        as: 'userData'
-    }
-    },
-    { $unwind: { path: "$userData", preserveNullAndEmptyArrays: true } },
-    {
-    $project: {
-        title: 1,
-        _id: 0,
-        createdAt: 1,
-        userId: 1,
-        "user.email": "$userData.email",
-        "user.fullName": {
-        $concat: [
-            { $ifNull: ["$userData.firstName", ""] },
-            " ",
-            { $ifNull: ["$userData.middleName", ""] },
-            " ",
-            { $ifNull: ["$userData.lastName", ""] }
-        ]
+    const allNote = await NoteModel.aggregate([
+        {
+            $match: {
+                title: noteTitle,
+                userId: new mongoose.Types.ObjectId(ID)
+            }
+        },
+        {
+            $lookup: {
+                from: "users",
+                localField: "userId",
+                foreignField: "_id",
+                as: "userData"
+            }
+        },
+        { $unwind: "$userData" },
+        {
+            $project: {
+                title: 1,
+                createdAt: 1,
+                "user.email": "$userData.email",
+                "user.fullName": {
+                    $concat: [
+                        { $ifNull: ["$userData.firstName", ""] },
+                        " ",
+                        { $ifNull: ["$userData.middleName", ""] },
+                        " ",
+                        { $ifNull: ["$userData.lastName", ""] }
+                    ]
+                }
+            }
         }
-    }
-    }
-]);
+    ]);
 
-if (!allNote || allNote.length === 0) {
-    throwError("You are Not the owner or no notes found", 409);
+    if (!allNote.length) {
+        throwError("No notes found", 404);
+    }
+
+    return allNote;
 }
 
-return allNote;
-    
-}
 
 
 export async function deletAllNotes(data) {

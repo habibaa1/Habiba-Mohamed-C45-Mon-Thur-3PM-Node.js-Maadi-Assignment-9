@@ -10,17 +10,25 @@ router.post("/",authMiddleware,async(req,res, next)=>{
 })
 
 
-router.post("/update",authMiddleware,async(req,res, next)=>{
-    const result = await updateNote({inputs:req.body , ID:req.userId ,NoteID: req.query.noteId})
+router.post("/update/:noteId", authMiddleware, async (req, res, next) => {
+    const result = await updateNote({
+        inputs: req.body,
+        ID: req.userId,
+        NoteID: req.params.noteId
+    });
 
-    return  res.status(201).json({message:"Note updated successfully" , result});
-})
+    return res.status(200).json({ message: "Note updated successfully", result });
+});
 
-router.post("/replace",authMiddleware,async(req,res, next)=>{
-    const result = await replaceNote({inputs:req.body , ID:req.userId , NoteID: req.query.noteId})
+router.post("/replace/:noteId", authMiddleware, async (req, res, next) => {
+    const result = await replaceNote({
+        inputs: req.body,
+        ID: req.userId,
+        NoteID: req.params.noteId
+    });
 
-    return  res.status(201).json({message:"Note replaced successfully" , result});
-})
+    return res.status(200).json({ message: "Note replaced successfully", result });
+});
 
 router.post("/updateAll",authMiddleware,async(req,res, next)=>{
     const result = await updateAllNotes({inputs:req.body , ID:req.userId})
@@ -28,11 +36,14 @@ router.post("/updateAll",authMiddleware,async(req,res, next)=>{
     return  res.status(201).json({message:"Notes updated successfully" , result});
 })
 
-router.delete("/delete",authMiddleware,async(req,res, next)=>{
-    const result = await deleteNote({ID:req.userId , NoteID: req.query.noteId})
+router.delete("/delete/:noteId", authMiddleware, async (req, res, next) => {
+    const result = await deleteNote({
+        ID: req.userId,
+        NoteID: req.params.noteId
+    });
 
-    return  res.status(201).json({message:"Note deleted successfully" , result});
-})
+    return res.status(200).json({ message: "Note deleted successfully", result });
+});
 
 router.get("/paginate-sort",authMiddleware,async(req,res, next)=>{
     const result = await paginate({ID:req.userId , page: req.query.page , limit :req.query.limit})
@@ -41,11 +52,14 @@ router.get("/paginate-sort",authMiddleware,async(req,res, next)=>{
 })
 
 
-router.get("/getNote",authMiddleware,async(req,res, next)=>{
-    const result = await getNote({ID:req.userId , NoteID: req.query.noteId})
+router.get("/getNote/:noteId", authMiddleware, async (req, res, next) => {
+    const result = await getNote({
+        ID: req.userId,
+        NoteID: req.params.noteId
+    });
 
-    return  res.status(201).json({message:"Note retrieved successfully" , result});
-})
+    return res.status(200).json({ message: "Note retrieved successfully", result });
+});
 
 router.get("/getNote/byContent",authMiddleware,async(req,res, next)=>{
     const result = await getNoteByContent({ID:req.userId , NoteContent: req.query.noteContent})
